@@ -7,6 +7,12 @@
 - Android 10 及以上保存到系统相册中的「一键修图」目录。较早的 Android 版本使用系统文件保存界面。
 - 原图只用于本次编辑。导出会生成新文件，去除源文件的 EXIF 元数据。
 
+## 预设
+
+日常、黑白、人像、胶片、风景、电影和美食七类，共有 24 个风格。黑白包括清冷、高反差、柔灰和亮调。每个缩略图以当前照片生成，切换分类只更换可浏览的预设。
+
+分类与风格参考公开资料，实际调色参数为本项目制作。 [Adobe Lightroom 预设分类](https://helpx.adobe.com/au/lightroom/web/edit-photos/use-presets/apply-presets.html) · [VSCO 常用风格](https://vsco.co/vsco/journal/your-free-vsco-presets) · [Snapseed 黑白说明](https://support.google.com/snapseed/answer/3113627?hl=en)
+
 ## 开发
 
 使用 Node.js 24 或更高版本。

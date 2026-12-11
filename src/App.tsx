@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent, DragEvent } from 'react';
 import {
   Aperture,
@@ -13,7 +13,7 @@ import {
   Undo2,
 } from 'lucide-react';
 import { DEFAULT_PARAMS, PARAM_KEYS, PARAM_META, type ParamKey } from './types';
-import { PRESETS, type Preset } from './lib/presets';
+import { PRESET_GROUPS, PRESETS, type Preset, type PresetGroupId } from './lib/presets';
 import { addEdit, createHistory, ORIGINAL_EDIT, presetEdit, redoEdit, undoEdit } from './lib/editorHistory';
 import { analyzeScene } from './lib/sceneAnalysis';
 import {
@@ -41,7 +41,14 @@ import { pickNativePhoto, usesNativePhotoPicker } from './lib/pickPhoto';
 
 type Tab = 'presets' | 'adjust' | 'export';
 type PreviewPreset = Preset & { thumbnail: string };
-type EditorImage = { preview: ImageData; size: ImageSize; name: string; presets: PreviewPreset[]; format: ExportFormat };
+type EditorImage = {
+  preview: ImageData;
+  presetSample: ImageData;
+  automaticPreset: Preset;
+  size: ImageSize;
+  name: string;
+  format: ExportFormat;
+};
 
 const TABS = [
   { id: 'presets', label: '预设', Icon: Sparkles },
@@ -72,17 +79,10 @@ function exportDefaults(format: ExportFormat): ExportSettings {
   return { size: '4096', format, quality: DEFAULT_QUALITY };
 }
 
-function createPresetPreviews(source: DecodedImage, preview: ImageData): PreviewPreset[] {
-  const { suggestedParams } = analyzeScene(preview);
-  const auto: Preset = {
-    id: 'automatic', name: '自动', description: '按当前照片调整光线和色彩',
-    params: { ...DEFAULT_PARAMS, ...suggestedParams },
-  };
-
-  const sample = createWorkingImageData(source, 112);
+function createPresetPreviews(sample: ImageData, presets: readonly Preset[]): PreviewPreset[] {
   const canvas = document.createElement('canvas');
   try {
-    return [neutralPreset, auto, ...PRESETS].map((preset) => {
+    return presets.map((preset) => {
       const { params } = preset;
       drawImageData(canvas, processImage(sample, params, params.aiEnhance));
       return { ...preset, thumbnail: canvas.toDataURL('image/png') };
@@ -166,6 +166,7 @@ export default function App() {
   const [image, setImage] = useState<EditorImage | null>(null);
   const [history, setHistory] = useState(createHistory);
   const [tab, setTab] = useState<Tab>('presets');
+  const [presetGroup, setPresetGroup] = useState<PresetGroupId>('daily');
   const [showOriginal, setShowOriginal] = useState(false);
   const [phase, setPhase] = useState<'idle' | 'loading' | 'exporting'>('idle');
   const [toast, setToast] = useState('');
@@ -174,7 +175,15 @@ export default function App() {
   const [settings, setSettings] = useState(() => exportDefaults('jpeg'));
 
   const { current: { params, preset: activePreset, strength } } = history;
-  const styledPreset = image?.presets.find((preset) => preset.id === activePreset && preset.id !== 'original');
+  const styledPreset = activePreset === 'automatic'
+    ? image?.automaticPreset
+    : PRESETS.find((preset) => preset.id === activePreset);
+  const category = PRESET_GROUPS.find(({ id }) => id === presetGroup) ?? PRESET_GROUPS[0];
+  const presetPreviews = useMemo(() => {
+    if (!image) return [];
+    const base = category.id === 'daily' ? [neutralPreset, image.automaticPreset] : [neutralPreset];
+    return createPresetPreviews(image.presetSample, [...base, ...category.presets]);
+  }, [category, image]);
   const busy = phase !== 'idle';
   const exporting = phase === 'exporting';
   const source = image?.preview;
@@ -215,8 +224,19 @@ export default function App() {
       const result = await decodeImageFile(file);
       decoded = result.image;
       const preview = createWorkingImageData(decoded, 1600);
-      const presets = createPresetPreviews(decoded, preview);
-      const next = { preview, presets, size: getSourceSize(decoded), name: file.name, format: result.format };
+      const next: EditorImage = {
+        preview,
+        presetSample: createWorkingImageData(decoded, 112),
+        automaticPreset: {
+          id: 'automatic',
+          name: '自动',
+          description: '按当前照片调整光线和色彩',
+          params: { ...DEFAULT_PARAMS, ...analyzeScene(preview).suggestedParams },
+        },
+        size: getSourceSize(decoded),
+        name: file.name,
+        format: result.format,
+      };
 
       releaseImage(fullSourceRef.current);
       fullSourceRef.current = decoded;
@@ -224,6 +244,7 @@ export default function App() {
       setImage(next);
       setHistory(createHistory());
       setTab('presets');
+      setPresetGroup('daily');
       setShowOriginal(false);
       setSettings(exportDefaults(next.format));
     } catch (cause) {
@@ -402,8 +423,24 @@ export default function App() {
 
             {tab === 'presets' && (
               <section aria-label="照片预设" className="rounded-xl border border-slate-200 bg-white">
-                <div className="preset-strip flex gap-2 overflow-x-auto p-2.5">
-                  {image.presets.map((preset) => (
+                <div role="group" aria-label="预设分类"
+                  className="preset-strip flex gap-1 overflow-x-auto border-b border-slate-100 px-2.5 py-1">
+                  {PRESET_GROUPS.map((group) => (
+                    <button
+                      type="button"
+                      key={group.id}
+                      aria-pressed={category.id === group.id}
+                      onClick={() => setPresetGroup(group.id)}
+                      className={'min-h-11 min-w-11 shrink-0 rounded-lg px-2 text-sm font-medium ' +
+                        (category.id === group.id ? 'bg-indigo-100 text-indigo-800' : 'text-slate-700 hover:bg-slate-100')}
+                    >
+                      {group.name}
+                    </button>
+                  ))}
+                </div>
+                <div key={category.id} role="group" aria-label={category.name + '预设'}
+                  className="preset-strip flex gap-2 overflow-x-auto p-2.5">
+                  {presetPreviews.map((preset) => (
                     <button
                       type="button"
                       key={preset.id}
@@ -411,7 +448,7 @@ export default function App() {
                       title={preset.description}
                       onClick={() => applyPreset(preset, preset.id === activePreset ? strength : 100)}
                       aria-pressed={activePreset === preset.id}
-                      className={'w-[78px] flex-none rounded-lg border p-1 text-center text-xs font-medium sm:w-[92px] ' +
+                      className={'w-[70px] flex-none rounded-lg border p-1 text-center text-xs font-medium sm:w-[92px] ' +
                         (activePreset === preset.id
                           ? 'border-indigo-600 bg-indigo-50 text-indigo-800 ring-1 ring-indigo-600'
                           : 'border-slate-200 text-slate-700 hover:border-slate-400')}
@@ -422,7 +459,11 @@ export default function App() {
                   ))}
                 </div>
                 {styledPreset && (
-                  <div className="mx-3 border-t border-slate-100">
+                  <div className="mx-3 border-t border-slate-100 pt-2">
+                    <p className="text-xs text-slate-600">
+                      <span className="font-medium text-slate-800">{styledPreset.name}</span>
+                      {' · ' + styledPreset.description}
+                    </p>
                     <Range id="preset-strength" label="预设强度" low={0} high={100} value={strength}
                       display={strength + '%'} onChange={(value, gesture) => applyPreset(styledPreset, value, gesture)} />
                   </div>

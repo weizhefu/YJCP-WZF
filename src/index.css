@@ -87,8 +87,9 @@ body {
   max-width: 100%;
   width: auto;
   height: auto;
-  max-height: min(43vh, 520px);
-  max-height: min(43dvh, 520px);
+  --preview-height: min(43vh, 520px);
+  --preview-height: min(43dvh, 520px);
+  max-height: var(--preview-height);
   object-fit: contain;
 }
 
@@ -120,6 +121,13 @@ body {
 }
 
 .editor-sticky .editor-canvas {
-  max-height: min(31vh, 350px);
-  max-height: min(31dvh, 350px);
+  --preview-height: min(31vh, 350px);
+  --preview-height: min(31dvh, 350px);
+}
+
+@media (max-width: 639px) {
+  .color-workspace .editor-canvas {
+    --preview-height: min(38vh, 425px);
+    --preview-height: min(38dvh, 425px);
+  }
 }

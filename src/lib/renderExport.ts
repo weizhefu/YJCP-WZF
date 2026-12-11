@@ -1,12 +1,13 @@
-import { processImage } from './imageEngine';
+import { renderPhoto } from './selectiveColor';
+import type { ColorEdit } from './colorPresets';
 import type { Params } from '../types';
 
-export function renderExport(source: ImageData, params: Params): Promise<ImageData> {
+export function renderExport(source: ImageData, params: Params, color?: ColorEdit): Promise<ImageData> {
   let worker: Worker;
   try {
     worker = new Worker(new URL('./export.worker.ts', import.meta.url), { type: 'module' });
   } catch {
-    return Promise.resolve(processImage(source, params, params.aiEnhance));
+    return Promise.resolve(renderPhoto(source, params, color));
   }
 
   return new Promise((resolve, reject) => {
@@ -21,7 +22,7 @@ export function renderExport(source: ImageData, params: Params): Promise<ImageDa
     worker.onerror = fail;
     worker.onmessageerror = fail;
     try {
-      worker.postMessage({ source, params }, [source.data.buffer]);
+      worker.postMessage({ source, params, color }, [source.data.buffer]);
     } catch {
       fail();
     }

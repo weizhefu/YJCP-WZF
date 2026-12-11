@@ -9,9 +9,9 @@
 
 ## 预设
 
-日常、黑白、人像、胶片、风景、电影和美食七类，共有 24 个风格。黑白包括清冷、高反差、柔灰和亮调。每个缩略图以当前照片生成，切换分类只更换可浏览的预设。
+「预设」提供日常、人像、风景、胶片、电影、美食、街拍七类。56 个分色配方各有均衡、偏暖、偏冷、柔和、鲜明、浅彩六个变体，共 336 套。每套配方为多种颜色各自设定色相、饱和度和明度。预览和导出使用同一套分色参数。 [Adobe Lightroom 分色调节原理](https://helpx.adobe.com/lightroom-classic/desktop/process-and-develop-photos/color-mixer.html)
 
-分类与风格参考公开资料，实际调色参数为本项目制作。 [Adobe Lightroom 预设分类](https://helpx.adobe.com/au/lightroom/web/edit-photos/use-presets/apply-presets.html) · [VSCO 常用风格](https://vsco.co/vsco/journal/your-free-vsco-presets) · [Snapseed 黑白说明](https://support.google.com/snapseed/answer/3113627?hl=en)
+「风格」提供 24 个整图风格。缩略图以当前照片生成，切换分类或配方只改变浏览内容。
 
 ## 开发
 

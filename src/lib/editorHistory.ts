@@ -1,9 +1,11 @@
 import { DEFAULT_PARAMS, PARAM_KEYS, type Params } from '../types';
+import type { ColorEdit } from './colorPresets';
 
 export interface Edit {
   params: Params;
   preset: string;
   strength: number;
+  color?: ColorEdit;
 }
 
 interface EditHistory {
@@ -29,6 +31,7 @@ export function presetEdit(id: string, params: Params, strength = 100): Edit {
 export function addEdit(history: EditHistory, edit: Edit, gesture?: symbol): EditHistory {
   const current = history.current;
   if (current.preset === edit.preset && current.strength === edit.strength &&
+    current.color?.preset.id === edit.color?.preset.id && current.color?.strength === edit.color?.strength &&
     PARAM_KEYS.every((key) => edit.params[key] === current.params[key])) {
     return history;
   }

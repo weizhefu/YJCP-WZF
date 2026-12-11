@@ -7,7 +7,6 @@ import {
   ImagePlus,
   Loader2,
   Redo2,
-  RotateCcw,
   SlidersHorizontal,
   Sparkles,
   Undo2,
@@ -38,11 +37,17 @@ import {
 import { renderExport } from './lib/renderExport';
 import { saveImage } from './lib/saveImage';
 import { pickNativePhoto, usesNativePhotoPicker } from './lib/pickPhoto';
+import { usePhotoPreview } from './lib/usePhotoPreview';
+import type { ColorEdit } from './lib/colorPresets';
+import { ColorPresetPanel } from './components/ColorPresetPanel';
+import { Range } from './components/Range';
 
-type Tab = 'presets' | 'adjust' | 'export';
+type Tab = 'presets' | 'styles' | 'adjust' | 'export';
 type PreviewPreset = Preset & { thumbnail: string };
 type EditorImage = {
+  id: number;
   preview: ImageData;
+  draft: ImageData;
   presetSample: ImageData;
   automaticPreset: Preset;
   size: ImageSize;
@@ -52,6 +57,7 @@ type EditorImage = {
 
 const TABS = [
   { id: 'presets', label: '预设', Icon: Sparkles },
+  { id: 'styles', label: '风格', Icon: Aperture },
   { id: 'adjust', label: '调整', Icon: SlidersHorizontal },
   { id: 'export', label: '导出', Icon: ArrowDownToLine },
 ] as const;
@@ -92,76 +98,13 @@ function createPresetPreviews(sample: ImageData, presets: readonly Preset[]): Pr
   }
 }
 
-type ValueSetter = (value: number, gesture?: symbol) => void;
-type RangeProps = {
-  id: string;
-  label: string;
-  low: number;
-  high: number;
-  step?: number;
-  value: number;
-  display: string;
-  disabled?: boolean;
-  onChange: ValueSetter;
-  reset?: () => void;
-};
-
-function Range({
-  id, label, low, high, step = 1, value, display, disabled, onChange, reset,
-}: RangeProps) {
-  const gesture = useRef<symbol>();
-  const endGesture = () => { gesture.current = undefined; };
-  const percentage = (value - low) / (high - low) * 100;
-
-  return (
-    <div className="pt-1">
-      <div className="flex min-h-9 items-center justify-between gap-2">
-        <label htmlFor={id} className="text-sm font-medium text-slate-800">{label}</label>
-        <div className="flex items-center gap-1">
-          <span className="min-w-9 text-right text-xs tabular-nums text-slate-700">{display}</span>
-          {reset && (
-            <button
-              type="button"
-              title={'重置' + label}
-              aria-label={'重置' + label}
-              disabled={value === 0}
-              onClick={reset}
-              className="grid h-11 w-11 place-items-center rounded-lg text-slate-700 hover:bg-slate-100 disabled:opacity-40"
-            >
-              <RotateCcw size={16} aria-hidden="true" />
-            </button>
-          )}
-        </div>
-      </div>
-      <input
-        id={id}
-        type="range"
-        min={low}
-        max={high}
-        step={step}
-        value={value}
-        disabled={disabled}
-        onPointerDown={() => { gesture.current = Symbol(); }}
-        onPointerUp={endGesture}
-        onPointerCancel={endGesture}
-        onLostPointerCapture={endGesture}
-        onKeyDown={endGesture}
-        onBlur={endGesture}
-        onChange={(event) => onChange(Number(event.target.value), gesture.current)}
-        className="range-input h-11 w-full cursor-pointer rounded-full disabled:opacity-40"
-        style={{ background: 'linear-gradient(to right, #4f46e5 ' + percentage + '%, #cbd5e1 ' +
-          percentage + '%) center / 100% 5px no-repeat' }}
-      />
-    </div>
-  );
-}
-
 export default function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const fullSourceRef = useRef<DecodedImage | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const operationRef = useRef(false);
+  const nextPhotoId = useRef(0);
 
   const [image, setImage] = useState<EditorImage | null>(null);
   const [history, setHistory] = useState(createHistory);
@@ -174,16 +117,16 @@ export default function App() {
   const [dragOver, setDragOver] = useState(false);
   const [settings, setSettings] = useState(() => exportDefaults('jpeg'));
 
-  const { current: { params, preset: activePreset, strength } } = history;
+  const { current: { params, preset: activePreset, strength, color } } = history;
   const styledPreset = activePreset === 'automatic'
     ? image?.automaticPreset
     : PRESETS.find((preset) => preset.id === activePreset);
   const category = PRESET_GROUPS.find(({ id }) => id === presetGroup) ?? PRESET_GROUPS[0];
   const presetPreviews = useMemo(() => {
-    if (!image) return [];
+    if (!image || tab !== 'styles') return [];
     const base = category.id === 'daily' ? [neutralPreset, image.automaticPreset] : [neutralPreset];
     return createPresetPreviews(image.presetSample, [...base, ...category.presets]);
-  }, [category, image]);
+  }, [category, image, tab]);
   const busy = phase !== 'idle';
   const exporting = phase === 'exporting';
   const source = image?.preview;
@@ -202,16 +145,7 @@ export default function App() {
     if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
   }, []);
 
-  useEffect(() => {
-    if (!source) return;
-    const frame = window.requestAnimationFrame(() => {
-      if (canvasRef.current) {
-        const visible = showOriginal ? source : processImage(source, params, params.aiEnhance);
-        drawImageData(canvasRef.current, visible);
-      }
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [source, params, showOriginal]);
+  usePhotoPreview(canvasRef, source, image?.draft, params, color, showOriginal);
 
   const loadFile = async (file: File): Promise<void> => {
     if (operationRef.current) return;
@@ -225,7 +159,9 @@ export default function App() {
       decoded = result.image;
       const preview = createWorkingImageData(decoded, 1600);
       const next: EditorImage = {
+        id: ++nextPhotoId.current,
         preview,
+        draft: createWorkingImageData(decoded, 720),
         presetSample: createWorkingImageData(decoded, 112),
         automaticPreset: {
           id: 'automatic',
@@ -293,8 +229,16 @@ export default function App() {
 
   const applyPreset = (preset: Preset, value = 100, gesture?: symbol) => {
     setHistory((previous) => addEdit(previous,
-      preset.id === 'original' ? ORIGINAL_EDIT : presetEdit(preset.id, preset.params, value),
+      preset.id === 'original' ? ORIGINAL_EDIT : {
+        ...presetEdit(preset.id, preset.params, value),
+        color: previous.current.color,
+      },
       gesture));
+    setShowOriginal(false);
+  };
+
+  const applyColorPreset = (edit: ColorEdit | undefined, gesture?: symbol) => {
+    setHistory((previous) => addEdit(previous, { ...previous.current, color: edit }, gesture));
     setShowOriginal(false);
   };
 
@@ -305,6 +249,7 @@ export default function App() {
         params: { ...previous.current.params, [key]: value },
         preset: 'custom',
         strength: 100,
+        color: previous.current.color,
       }, gesture);
     });
     setShowOriginal(false);
@@ -324,7 +269,7 @@ export default function App() {
     try {
       await new Promise<void>((resolve) => window.requestAnimationFrame(() => window.setTimeout(resolve, 0)));
       const base = createImageDataAtSize(decoded, exportSize);
-      const processed = await renderExport(base, params);
+      const processed = await renderExport(base, params, color);
       const blob = await encodeImageData(processed, settings.format, settings.quality);
       const result = await saveImage(blob, image.name);
       const messages = {
@@ -374,7 +319,7 @@ export default function App() {
           >
             <ImagePlus className="mx-auto text-indigo-700" size={28} aria-hidden="true" />
             <h2 className="mt-4 text-lg font-semibold">选择一张照片</h2>
-            <p className="mt-2 text-sm text-slate-600">选好照片后，点预设即可查看效果。</p>
+            <p className="mt-2 text-sm text-slate-600">选好照片后，点色彩预设即可查看效果。</p>
             <button type="button" disabled={busy} onClick={() => void choosePhoto()}
               className="mt-5 min-h-11 rounded-xl bg-indigo-700 px-6 text-sm font-semibold text-white disabled:opacity-60">
               {busy ? '正在打开照片…' : '选择照片'}
@@ -382,7 +327,7 @@ export default function App() {
             <p className="mt-3 text-xs text-slate-600">支持 JPG、PNG、WebP，单张最多 32 MB。</p>
           </section>
         ) : (
-          <fieldset disabled={busy} className="min-w-0 space-y-2.5">
+          <fieldset disabled={busy} className={'min-w-0 space-y-2.5' + (tab === 'presets' ? ' color-workspace' : '')}>
             <div className={tab === 'adjust' ? 'editor-sticky space-y-2.5 pb-1' : 'space-y-2.5'}>
               <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
                 <div className="flex min-h-28 items-center justify-center bg-zinc-900">
@@ -391,6 +336,11 @@ export default function App() {
                     role="img"
                     aria-label={showOriginal ? '原片预览' : '照片效果预览'}
                     className="photo-preview editor-canvas block"
+                  style={{
+                    width: 'min(100%, ' + image.preview.width + 'px, calc(var(--preview-height) * ' +
+                      (image.preview.width / image.preview.height) + '))',
+                    aspectRatio: image.preview.width + ' / ' + image.preview.height,
+                  }}
                   />
                 </div>
                 <div className="flex flex-wrap items-center gap-1 px-2 py-1 text-slate-700">
@@ -410,7 +360,7 @@ export default function App() {
                 </div>
               </section>
 
-              <nav aria-label="照片编辑工具" className="grid grid-cols-3 gap-1 rounded-xl bg-slate-200/80 p-1">
+              <nav aria-label="照片编辑工具" className="grid grid-cols-4 gap-1 rounded-xl bg-slate-200/80 p-1">
                 {TABS.map(({ id, label, Icon }) => (
                   <button type="button" key={id} onClick={() => setTab(id)} aria-pressed={tab === id}
                     className={'flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-lg text-sm font-medium ' +
@@ -422,7 +372,11 @@ export default function App() {
             </div>
 
             {tab === 'presets' && (
-              <section aria-label="照片预设" className="rounded-xl border border-slate-200 bg-white">
+              <ColorPresetPanel key={image.id} sample={image.presetSample} current={color} onApply={applyColorPreset} />
+            )}
+
+            {tab === 'styles' && (
+              <section aria-label="整图风格" className="rounded-xl border border-slate-200 bg-white">
                 <div role="group" aria-label="预设分类"
                   className="preset-strip flex gap-1 overflow-x-auto border-b border-slate-100 px-2.5 py-1">
                   {PRESET_GROUPS.map((group) => (

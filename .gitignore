@@ -1,0 +1,15 @@
+/node_modules/
+/dist/
+*.apk
+*.aab
+*.zip
+*.log
+*.keystore
+*.jks
+*.pem
+*.p12
+.env
+.env.*
+!.env.example
+local.properties
+google-services.json

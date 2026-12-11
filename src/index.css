@@ -1,0 +1,89 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+  margin: 0;
+}
+
+body {
+  background: #f8fafc;
+  overscroll-behavior-y: none;
+}
+
+/* Range slider thumb: consistent look on Chromium/WebView and WebKit. */
+.range-input {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.range-input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 3px solid #6366f1;
+  box-shadow: 0 1px 4px rgba(79, 70, 229, 0.35);
+  cursor: pointer;
+}
+
+.range-input::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 3px solid #6366f1;
+  box-shadow: 0 1px 4px rgba(79, 70, 229, 0.35);
+  cursor: pointer;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.editor-shell {
+  padding-bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+.editor-header {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.editor-footer {
+  padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+}
+
+.editor-feedback {
+  top: calc(4.5rem + env(safe-area-inset-top, 0px));
+}
+
+:where(button, summary, input):focus-visible {
+  outline: 2px solid #4338ca;
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.photo-preview {
+  background: repeating-conic-gradient(#f1f5f9 0% 25%, #cbd5e1 0% 50%) 0 0 / 16px 16px;
+}

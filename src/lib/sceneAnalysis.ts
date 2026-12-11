@@ -3,7 +3,7 @@
  * No network calls, no models, no placeholders: every number below is measured
  * from a downsampled grid of the actual image and drives the suggested params.
  */
-import { clamp, PARAM_BOUNDS, type Params } from '../types';
+import { clamp, PARAM_META, type Params } from '../types';
 
 export interface SceneMetrics {
   /** Mean Rec.709 luminance, 0 .. 255. */
@@ -48,7 +48,7 @@ interface BucketCounters {
 }
 
 function addSuggestion(target: Partial<Params>, key: keyof Params, delta: number): void {
-  const [min, max] = PARAM_BOUNDS[key];
+  const { min, max } = PARAM_META[key];
   target[key] = clamp((target[key] ?? 0) + delta, min, max);
 }
 

@@ -2,13 +2,13 @@
  * Pure front-end image engine. All processing operates on ImageData pixel arrays,
  * so the on-screen preview and the exported file use exactly the same algorithm.
  */
-import { clamp, type Params } from '../types';
+import { clamp, PARAM_KEYS, type Params } from '../types';
 
 export type ExportFormat = 'jpeg' | 'png' | 'webp';
 
 export interface ExportSettings {
-  /** 'original' keeps decoded source resolution; others limit the longest edge. */
-  size: 'original' | '1080' | '720';
+  /** Keeping source resolution is available within the shared canvas budget. */
+  size: 'original' | '4096' | '1080' | '720';
   format: ExportFormat;
   /** 0.1 .. 1, applies to lossy formats. */
   quality: number;
@@ -17,8 +17,8 @@ export interface ExportSettings {
 export const IMAGE_ACCEPT = 'image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp';
 const MAX_INPUT_BYTES = 32 * 1024 * 1024;
 const MAX_INPUT_PIXELS = 50_000_000;
-const MAX_EXPORT_PIXELS = 12_000_000;
-const MAX_EXPORT_EDGE = 4096;
+export const MAX_EXPORT_PIXELS = 4096 * 4096;
+export const MAX_ORIGINAL_EDGE = 8192;
 
 export type DecodedImage = ImageBitmap | HTMLImageElement;
 export interface ImageSize { width: number; height: number }
@@ -69,8 +69,13 @@ function fitSize({ width, height }: ImageSize, maxSide: number, maxPixels = Infi
   return { width: Math.max(1, Math.floor(width * scale + 1e-8)), height: Math.max(1, Math.floor(height * scale + 1e-8)) };
 }
 
-export function getExportSize(source: ImageSize, option: ExportSettings['size']): ImageSize {
-  return fitSize(source, option === 'original' ? MAX_EXPORT_EDGE : Number(option), MAX_EXPORT_PIXELS);
+export function canExportOriginal({ width, height }: ImageSize): boolean {
+  return width * height <= MAX_EXPORT_PIXELS && Math.max(width, height) <= MAX_ORIGINAL_EDGE;
+}
+
+export function getExportSize(source: ImageSize, option: ExportSettings['size']): ImageSize | null {
+  if (option === 'original') return canExportOriginal(source) ? source : null;
+  return fitSize(source, Number(option), MAX_EXPORT_PIXELS);
 }
 
 export function createImageDataAtSize(source: DecodedImage, size: ImageSize): ImageData {
@@ -187,10 +192,11 @@ function applyVignette(data: Uint8ClampedArray, width: number, height: number, s
 
 /**
  * Apply the complete parameter stack.
- * Order: exposure -> brightness -> contrast -> temperature -> saturation ->
- * hue -> AI enhancement -> sharpen -> vignette.
+ * Apply brightness and contrast, then tonal ranges, color, and detail.
  */
 export function processImage(source: ImageData, params: Params, aiStrength: number): ImageData {
+  if (aiStrength === 0 && PARAM_KEYS.every((key) => params[key] === 0)) return source;
+
   const width = source.width;
   const height = source.height;
   const output = new Uint8ClampedArray(source.data);
@@ -201,6 +207,13 @@ export function processImage(source: ImageData, params: Params, aiStrength: numb
   const temperatureRed = clamp(params.temperature, -100, 100) * 0.65;
   const temperatureBlue = -temperatureRed;
   const saturationFactor = (clamp(params.saturation, -100, 100) + 100) / 100;
+  const tint = clamp(params.tint, -100, 100) * 0.46;
+  const vibrance = clamp(params.vibrance, -100, 100) * 0.008;
+  const highlights = clamp(params.highlights, -100, 100) * 0.7;
+  const shadows = clamp(params.shadows, -100, 100) * 0.78;
+  const whites = clamp(params.whites, -100, 100) * 0.82;
+  const blacks = clamp(params.blacks, -100, 100) * 0.72;
+  const hasTonalAdjustment = highlights !== 0 || shadows !== 0 || whites !== 0 || blacks !== 0;
 
   const hueRadians = (clamp(params.hue, -180, 180) * Math.PI) / 180;
   const rotateHue = Math.abs(params.hue) > 0.5;
@@ -228,13 +241,31 @@ export function processImage(source: ImageData, params: Params, aiStrength: numb
     g = (g - 128) * contrastFactor + 128;
     b = (b - 128) * contrastFactor + 128;
 
-    r += temperatureRed;
-    b += temperatureBlue;
+    if (hasTonalAdjustment) {
+      const tone = clamp((0.2126 * r + 0.7152 * g + 0.0722 * b) / 255, 0, 1);
+      const shadowWeight = clamp(1 - tone / 0.52, 0, 1);
+      const highlightWeight = clamp((tone - 0.48) / 0.52, 0, 1);
+      const blackWeight = clamp(1 - tone / 0.32, 0, 1) ** 2;
+      const whiteWeight = clamp((tone - 0.68) / 0.32, 0, 1) ** 2;
+      const lift = shadows * shadowWeight * Math.min(1, tone * 9) +
+        highlights * highlightWeight + blacks * blackWeight + whites * whiteWeight;
+      r += lift;
+      g += lift;
+      b += lift;
+    }
+
+    r += temperatureRed + tint * 0.45;
+    g -= tint;
+    b += temperatureBlue + tint * 0.45;
 
     const gray = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    r = gray + (r - gray) * saturationFactor;
-    g = gray + (g - gray) * saturationFactor;
-    b = gray + (b - gray) * saturationFactor;
+    const maxChannel = Math.max(r, g, b);
+    const minChannel = Math.min(r, g, b);
+    const chroma = clamp((maxChannel - minChannel) / Math.max(1, maxChannel), 0, 1);
+    const saturation = saturationFactor * (1 + vibrance * (1 - chroma));
+    r = gray + (r - gray) * saturation;
+    g = gray + (g - gray) * saturation;
+    b = gray + (b - gray) * saturation;
 
     if (rotateHue) {
       const nextR = hueMatrix[0] * r + hueMatrix[1] * g + hueMatrix[2] * b;

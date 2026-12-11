@@ -47,14 +47,9 @@ body {
   cursor: pointer;
 }
 
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-}
 
-.no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
+
+
 
 .editor-shell {
   padding-bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px));
@@ -86,4 +81,45 @@ body {
 
 .photo-preview {
   background: repeating-conic-gradient(#f1f5f9 0% 25%, #cbd5e1 0% 50%) 0 0 / 16px 16px;
+}
+
+.editor-canvas {
+  max-width: 100%;
+  width: auto;
+  height: auto;
+  max-height: min(43vh, 520px);
+  max-height: min(43dvh, 520px);
+  object-fit: contain;
+}
+
+.preset-strip {
+  scrollbar-width: thin;
+  scrollbar-color: #94a3b8 transparent;
+  overscroll-behavior-inline: contain;
+}
+
+.export-option {
+  background: #f1f5f9;
+  color: #334155;
+}
+
+.export-option[aria-pressed="true"] {
+  background: #4338ca;
+  color: #fff;
+}
+
+.export-option:disabled {
+  opacity: 0.48;
+}
+
+.editor-sticky {
+  position: sticky;
+  top: calc(3.5rem + env(safe-area-inset-top, 0px));
+  z-index: 10;
+  background: #f8fafc;
+}
+
+.editor-sticky .editor-canvas {
+  max-height: min(31vh, 350px);
+  max-height: min(31dvh, 350px);
 }

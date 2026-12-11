@@ -1,78 +1,70 @@
-/** Shared parameter and type definitions for the image editor. */
-
-/** All editable image parameters. Numeric values are intentionally simple for pixel processing. */
+/** All image adjustments use zero as their neutral value. */
 export interface Params {
-  /** -100 .. 100, additive RGB offset. */
-  brightness: number;
-  /** -100 .. 100, mapped to a 0 .. 2 multiplier around middle gray. */
-  contrast: number;
-  /** -100 .. 100, mapped to a 0 .. 2 saturation multiplier. */
-  saturation: number;
-  /** -100 .. 100, positive = warmer (red up / blue down). */
-  temperature: number;
-  /** -100 .. 100, mapped to 2^(exposure/50) stops. */
   exposure: number;
-  /** -180 .. 180 degrees of hue rotation. */
+  brightness: number;
+  contrast: number;
+  highlights: number;
+  shadows: number;
+  whites: number;
+  blacks: number;
+  temperature: number;
+  tint: number;
+  saturation: number;
+  vibrance: number;
   hue: number;
-  /** 0 .. 100, strength of the 3x3 unsharp convolution. */
   sharpen: number;
-  /** 0 .. 100, corner darkening strength. */
   vignette: number;
-  /** 0 .. 100, local AI-style enhancement strength. */
   aiEnhance: number;
 }
 
 export type ParamKey = keyof Params;
 
-/** Neutral values: rendering with these parameters returns the source pixels unchanged. */
 export const DEFAULT_PARAMS: Params = {
+  exposure: 0,
   brightness: 0,
   contrast: 0,
-  saturation: 0,
+  highlights: 0,
+  shadows: 0,
+  whites: 0,
+  blacks: 0,
   temperature: 0,
-  exposure: 0,
+  tint: 0,
+  saturation: 0,
+  vibrance: 0,
   hue: 0,
   sharpen: 0,
   vignette: 0,
   aiEnhance: 0,
 };
 
-export interface ParamMeta {
-  key: ParamKey;
+export const PARAM_KEYS = Object.keys(DEFAULT_PARAMS) as ParamKey[];
+type ParamGroup = 'light' | 'color' | 'detail';
+
+interface ParamMeta {
   label: string;
   min: number;
   max: number;
-  step: number;
-  group: 'color' | 'detail' | 'ai';
+  group: ParamGroup;
 }
 
-/** Slider metadata, also used as the single source of truth for valid ranges. */
 export const PARAM_META: Record<ParamKey, ParamMeta> = {
-  brightness: { key: 'brightness', label: '亮度', min: -100, max: 100, step: 1, group: 'color' },
-  contrast: { key: 'contrast', label: '对比度', min: -100, max: 100, step: 1, group: 'color' },
-  saturation: { key: 'saturation', label: '饱和度', min: -100, max: 100, step: 1, group: 'color' },
-  temperature: { key: 'temperature', label: '色温（暖/冷）', min: -100, max: 100, step: 1, group: 'color' },
-  exposure: { key: 'exposure', label: '曝光', min: -100, max: 100, step: 1, group: 'color' },
-  hue: { key: 'hue', label: '色相', min: -180, max: 180, step: 1, group: 'color' },
-  sharpen: { key: 'sharpen', label: '锐化', min: 0, max: 100, step: 1, group: 'detail' },
-  vignette: { key: 'vignette', label: '暗角', min: 0, max: 100, step: 1, group: 'detail' },
-  aiEnhance: { key: 'aiEnhance', label: '增强强度', min: 0, max: 100, step: 1, group: 'ai' },
+  exposure: { label: '曝光', min: -100, max: 100, group: 'light' },
+  brightness: { label: '亮度', min: -100, max: 100, group: 'light' },
+  contrast: { label: '对比度', min: -100, max: 100, group: 'light' },
+  highlights: { label: '高光', min: -100, max: 100, group: 'light' },
+  shadows: { label: '阴影', min: -100, max: 100, group: 'light' },
+  whites: { label: '白色色阶', min: -100, max: 100, group: 'light' },
+  blacks: { label: '黑色色阶', min: -100, max: 100, group: 'light' },
+  temperature: { label: '色温', min: -100, max: 100, group: 'color' },
+  tint: { label: '色调', min: -100, max: 100, group: 'color' },
+  saturation: { label: '饱和度', min: -100, max: 100, group: 'color' },
+  vibrance: { label: '自然饱和度', min: -100, max: 100, group: 'color' },
+  hue: { label: '色相', min: -180, max: 180, group: 'color' },
+  sharpen: { label: '锐化', min: 0, max: 100, group: 'detail' },
+  vignette: { label: '暗角', min: 0, max: 100, group: 'detail' },
+  aiEnhance: { label: '增强强度', min: 0, max: 100, group: 'detail' },
 };
 
-/** Parameter bounds used when scene analysis merges suggested values. */
-export const PARAM_BOUNDS: Record<ParamKey, readonly [number, number]> = {
-  brightness: [-100, 100],
-  contrast: [-100, 100],
-  saturation: [-100, 100],
-  temperature: [-100, 100],
-  exposure: [-100, 100],
-  hue: [-180, 180],
-  sharpen: [0, 100],
-  vignette: [0, 100],
-  aiEnhance: [0, 100],
-};
-
-/** Clamp a number into an inclusive interval. */
 export function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }

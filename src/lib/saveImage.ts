@@ -38,6 +38,7 @@ export async function saveImage(blob: Blob, originalName: string): Promise<{ loc
   const filename = safeName + '_一键修图.' + info.extension;
 
   if (android) {
+    if (blob.size > 54_000_000) throw new Error('文件超出 Android 单次保存大小，请改用 JPEG、WebP 或较小尺寸。');
     const result = await ImageExport.save({ filename, mime: blob.type, data: await readBase64(blob) });
     return { location: result.location, format: info.format };
   }
